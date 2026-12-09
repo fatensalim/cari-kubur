@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grave Locator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:wght@500;600&family=Public+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#ffffff;--surface:#ffffff;--ink:#1f2a22;--muted:#5d6b61;--line:#cfd6c8;--plot:#dfe5d8;--used:#8aa593;--used-ink:#1f3a2a;--hit:#c28a2e;--accent:#23402f;--accent-ink:#fff;--err:#a23b2a;--grass:#d9e4cf;--road:#c4bfb1;--fence:#6f7a6a;--tree:#7fa07d;--stone:#aab5a4;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Public Sans",system-ui,sans-serif}
+main{max-width:920px;margin:0 auto;padding:20px 16px 48px}
+h1{font:600 30px/1.15 Newsreader,Georgia,serif;margin:0 0 4px}
+h2{font:600 20px/1.2 Newsreader,Georgia,serif;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:16px}
+input,select,button{font:inherit;color:var(--ink)}
+input,select{width:100%;padding:10px;border:1px solid #b5bfb0;border-radius:8px;background:var(--bg)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--hit);outline-offset:2px}
+.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--err);border:1px solid var(--err)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+.res{list-style:none;margin:10px 0 0;padding:0}
+.res button{display:block;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:6px;cursor:pointer}
+.res small,.muted{color:var(--muted)}
+.map{position:relative;width:100%;aspect-ratio:5/4;background:var(--grass);border:3px dashed var(--fence);border-radius:6px;overflow:hidden;touch-action:manipulation}
+@media (max-width:560px){.map{aspect-ratio:4/5}}
+.road{position:absolute;background:var(--road);pointer-events:none}
+.road.v{left:45.5%;width:9%;top:0;bottom:0}.road.h{left:0;width:46%;top:54%;height:3.5%}
+.road.v:after{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed rgba(255,255,255,.45)}
+.gate{position:absolute;left:50%;bottom:0;transform:translateX(-50%);background:var(--fence);color:var(--surface);font-size:12px;padding:2px 10px;border-radius:4px 4px 0 0;pointer-events:none}
+.shelter{position:absolute;left:59%;top:5%;width:15%;height:8%;background:var(--road);border:2px solid var(--fence);border-radius:3px;font-size:11px;text-align:center;line-height:1.3;color:var(--ink);padding-top:3px;pointer-events:none}
+.tree{position:absolute;width:5.5%;aspect-ratio:1;border-radius:50%;background:var(--tree);transform:translate(-50%,-50%);pointer-events:none;opacity:.85}
+.st{position:absolute;width:9px;height:14px;background:var(--stone);border-radius:3px 3px 1px 1px;pointer-events:none}
+.g{position:absolute;width:17px;height:25px;background:var(--used);border:2px solid var(--used-ink);border-radius:5px 5px 2px 2px;padding:0;cursor:pointer}
+.g.sel{background:var(--hit);border-color:var(--ink);z-index:3;animation:pulse 1.2s 2}
+.g.draft{background:var(--hit);border:2px solid var(--ink);z-index:3;cursor:default;pointer-events:none}
+.g.dim{opacity:.45;cursor:default;pointer-events:none}
+#pickMap{cursor:crosshair}
+@media (max-width:560px){.g{width:13px;height:20px}.st{width:7px;height:11px}}
+@keyframes pulse{50%{filter:brightness(1.3);width:22px;height:32px}}
+@media (prefers-reduced-motion:reduce){.g.sel{animation:none}}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.detail dl{margin:8px 0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}.detail dt{color:var(--muted)}.detail dd{margin:0}
+a.btn{display:inline-block;text-decoration:none}
+label{display:block;font-size:14px;color:var(--muted);margin:8px 0 3px}
+.msg{font-size:14px;margin-top:8px}.err{color:var(--err)}
+.top{display:flex;justify-content:space-between;align-items:start;gap:12px}
+@media (max-width:560px){.ground{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+<div><h1 data-i="title">Grave Locator</h1><p class="sub" data-i="sub">Search a name to find the grave in the cemetery.</p></div>
+<div style="display:flex;gap:6px;flex-shrink:0"><button class="btn alt" id="langBtn" type="button" aria-label="Bahasa / Language">EN</button><button class="btn alt" id="staffBtn" type="button">Staff</button></div>
+</div>
+
+<p class="card msg" id="banner" hidden></p>
+<section class="card">
+<label for="q" style="margin-top:0" data-i="lbSearch">Search by name</label>
+<input id="q" type="search" placeholder="e.g. Ahmad, Siti, Lim" autocomplete="off">
+<ul class="res" id="res"></ul>
+</section>
+
+<section class="card detail" id="detail" hidden aria-live="polite"></section>
+
+<section class="card">
+<h2 data-i="map">Cemetery map</h2>
+<div class="map" id="map"><div class="road v"></div><div class="road h"></div><div class="shelter" data-i="shelter">Prayer shelter</div><div class="gate" data-i="gate">Gate</div><div id="layer"></div></div>
+<div class="legend"><span><i style="background:var(--stone)"></i><span data-i="legUn">Not yet recorded</span></span><span><i style="background:var(--used)"></i><span data-i="legRec">Recorded grave</span></span><span><i style="background:var(--hit)"></i><span data-i="legSel">Selected</span></span></div>
+</section>
+
+<section class="card" id="pinBox" hidden>
+<h2 data-i="staffAccess">Staff access</h2>
+<label for="em" style="margin-top:0" data-i="email">Staff email</label><input id="em" type="email" autocomplete="username"><label for="pin" data-i="pw">Password</label><div class="row"><input id="pin" type="password" autocomplete="current-password"><button class="btn" id="pinOk" type="button" data-i="signin">Sign in</button></div><p class="msg err" id="pinErr"></p>
+</section>
+
+<section class="card" id="staff" hidden>
+<div class="top"><h2 id="formTitle">Add a grave</h2><button class="btn alt" id="lock" type="button" data-i="lock">Lock</button></div>
+<p class="muted" style="margin:0" data-i="tapHint">Tap the map where the grave is to place it.</p>
+<label for="fName" data-i="fullName">Full name</label><input id="fName">
+<div class="row"><div><label for="fBorn" data-i="dob">Date of birth</label><input id="fBorn" type="date"></div><div><label for="fDied" data-i="dod">Date of death</label><input id="fDied" type="date"></div></div>
+<div class="row"><div><label for="fPlot" data-i="plotNo">Plot number (optional)</label><input id="fPlot" placeholder="e.g. 12"></div></div>
+<label data-i="mapPos">Map position</label><div class="map" id="pickMap"><div class="road v"></div><div class="road h"></div><div class="shelter" data-i="shelter">Prayer shelter</div><div class="gate" data-i="gate">Gate</div><div id="pickLayer"></div></div><p class="msg" id="posTxt">Not placed yet</p>
+<input id="fLat" type="hidden"><input id="fLng" type="hidden"><p class="msg muted" id="gpsTxt"></p>
+<div class="row" style="margin-top:10px"><button class="btn alt" id="gps" type="button" data-i="useLoc">Use my current location</button><button class="btn" id="save" type="button" data-i="save">Save grave</button><button class="btn alt" id="cancel" type="button" hidden data-i="cancel">Cancel edit</button><button class="btn alt" id="seed" type="button" data-i="seed" hidden>Import 80 sample graves</button></div>
+<p class="msg" id="fMsg"></p>
+</section>
+
+</main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getFirestore,collection,doc,setDoc,deleteDoc,onSnapshot,writeBatch}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const firebaseConfig={
+    apiKey:"AIzaSyAWgCyMr8dxVp3KBFdAgL8V2HZb40FZzgA",
+    authDomain:"cari-kubur-46e3e.firebaseapp.com",
+    projectId:"cari-kubur-46e3e",
+    appId:"1:612165125726:web:a764da289e627b2976d6cf"
+};
+
+const ready=!firebaseConfig.apiKey.startsWith("PASTE");
+let db=null,auth=null;
+if(ready){const app=initializeApp(firebaseConfig);db=getFirestore(app);auth=getAuth(app)}
+(function(){
+var KEY="graves-v3",PIN="1234";
+var D={"en":{"title":"Grave Locator","sub":"Search a name to find the grave in the cemetery.","lbSearch":"Search by name","ph":"e.g. Ahmad, Siti, Lim","map":"Cemetery map","shelter":"Prayer shelter","gate":"Gate","legUn":"Not yet recorded","legRec":"Recorded grave","staffAccess":"Staff access","pinLbl":"Enter staff PIN","unlock":"Unlock","demoPin":"Demo PIN: 1234","email":"Staff email","pw":"Password","signin":"Sign in","staff":"Staff","staffOn":"Staff mode","lock":"Log out","add":"Add a grave","edit":"Edit grave","tapHint":"Tap the map picture below to choose where the grave is.","fullName":"Full name","dob":"Date of birth","dod":"Date of death","plotNo":"Plot number (optional)","mapPos":"Grave location on the map","notPlaced":"Not placed yet","placed":"Placed in Section","lat":"GPS latitude","lng":"GPS longitude","useLoc":"Use my current location","save":"Save grave","cancel":"Cancel edit","seed":"Import 80 sample graves","seedAgain":"Tap again to import","footDemo":"Prototype with 80 sample graves (made-up names and GPS). Records are saved in this browser only.","footFb":"Records are stored in Firestore.","unk":"Unknown","sec":"Section","plot":"Plot","dir":"Get directions","nogps":"No GPS pin saved for this grave.","born":"Born","died":"Died","loc":"Location","edit2":"Edit","del":"Delete","sure":"Tap again to confirm","denied":"Not allowed","nomatch":"No match. Try a shorter name or a different spelling.","to":"to","needName":"Enter the full name.","needDeath":"Enter the date of death.","needPlace":"Tap the map picture to choose the grave's location.","badGps":"GPS needs a valid latitude and longitude.","saved":"Saved","posSet":"Position set. Fill in the details and save.","noGeo":"This device cannot share its location.","getting":"Getting location…","gotLoc":"Location filled in. Stand at the grave when you tap this.","blocked":"Location blocked. Allow location access, or type the coordinates.","wrongPin":"Wrong PIN. Try again.","wrongPw":"Wrong email or password.","needCfg":"Add your Firebase config first.","saveFail":"Could not save: ","imported":"Imported 80 sample graves.","impFail":"Import failed: ","loadFail":"Could not load graves","chkRules":"Check your Firestore rules.","preview":"Preview mode: add your Firebase config at the top of this file to connect Firestore. Showing sample data.","legSel":"Selected","gpsOn":"GPS location saved","gpsOff":"GPS location not captured (optional)","dupLot":"This plot number is already used in the same section by"},"ms":{"title":"Pencari Kubur","sub":"Cari nama untuk mencari kubur di tanah perkuburan.","lbSearch":"Cari mengikut nama","ph":"cth. Ahmad, Siti, Lim","map":"Peta tanah perkuburan","shelter":"Surau","gate":"Pintu masuk","legUn":"Belum direkodkan","legRec":"Kubur direkodkan","staffAccess":"Akses kakitangan","pinLbl":"Masukkan PIN kakitangan","unlock":"Buka","demoPin":"PIN demo: 1234","email":"E-mel kakitangan","pw":"Kata laluan","signin":"Log masuk","staff":"Kakitangan","staffOn":"Mod kakitangan","lock":"Log keluar","add":"Tambah kubur","edit":"Edit kubur","tapHint":"Ketik pada gambar peta di bawah untuk pilih lokasi kubur.","fullName":"Nama penuh","dob":"Tarikh lahir","dod":"Tarikh meninggal","plotNo":"Nombor lot (pilihan)","mapPos":"Lokasi kubur pada peta","notPlaced":"Belum diletakkan","placed":"Diletakkan di Kawasan","lat":"Latitud GPS","lng":"Longitud GPS","useLoc":"Guna lokasi saya sekarang","save":"Simpan kubur","cancel":"Batal edit","seed":"Import 80 kubur contoh","seedAgain":"Ketik lagi untuk import","footDemo":"Prototaip dengan 80 kubur contoh (nama dan GPS rekaan). Rekod disimpan dalam pelayar ini sahaja.","footFb":"Rekod disimpan dalam Firestore.","unk":"Tidak diketahui","sec":"Kawasan","plot":"Lot","dir":"Dapatkan arah","nogps":"Tiada lokasi GPS disimpan untuk kubur ini.","born":"Lahir","died":"Meninggal","loc":"Lokasi","edit2":"Edit","del":"Padam","sure":"Ketik lagi untuk sahkan","denied":"Tidak dibenarkan","nomatch":"Tiada padanan. Cuba nama yang lebih pendek atau ejaan lain.","to":"hingga","needName":"Masukkan nama penuh.","needDeath":"Masukkan tarikh meninggal.","needPlace":"Ketik pada gambar peta untuk pilih lokasi kubur.","badGps":"GPS memerlukan latitud dan longitud yang sah.","saved":"Disimpan","posSet":"Kedudukan ditetapkan. Isi butiran dan simpan.","noGeo":"Peranti ini tidak boleh berkongsi lokasi.","getting":"Mendapatkan lokasi…","gotLoc":"Lokasi diisi. Pastikan anda berdiri di kubur semasa menekan butang ini.","blocked":"Lokasi disekat. Benarkan akses lokasi, atau taip koordinat.","wrongPin":"PIN salah. Cuba lagi.","wrongPw":"E-mel atau kata laluan salah.","needCfg":"Sila masukkan konfigurasi Firebase dahulu.","saveFail":"Gagal menyimpan: ","imported":"80 kubur contoh telah diimport.","impFail":"Import gagal: ","loadFail":"Gagal memuatkan data kubur","chkRules":"Semak peraturan Firestore anda.","preview":"Mod pratonton: masukkan konfigurasi Firebase di bahagian atas fail ini untuk menyambung Firestore. Memaparkan data contoh.","legSel":"Dipilih","gpsOn":"Lokasi GPS telah disimpan","gpsOff":"Lokasi GPS belum diambil (pilihan)","dupLot":"Nombor lot ini sudah digunakan di kawasan yang sama oleh"}},LANG="ms";
+try{LANG=localStorage.getItem("lang")||"ms"}catch(e){}
+function tr(k){return(D[LANG]&&D[LANG][k])||D.en[k]||k}
+function applyLang(){document.documentElement.lang=LANG==="ms"?"ms":"en";document.title=tr("title");
+document.querySelectorAll("[data-i]").forEach(function(e){e.textContent=tr(e.dataset.i)});
+$("q").placeholder=tr("ph");$("langBtn").textContent=LANG==="ms"?"EN":"BM";
+$("staffBtn").textContent=tr(staff?"staffOn":"staff");$("formTitle").textContent=tr(editId?"edit":"add");
+$("posTxt").textContent=draft?tr("placed")+" "+sec(draft.x,draft.y):tr("notPlaced");gpsTxt();
+drawMap();search();if(selId&&gv(selId))showDetail(gv(selId))}
+var NAMES=[["Mariam binti Deraman","1929-08-15","2023-09-28"],["Rosnah binti Salleh","1924-08-21","2001-10-26"],["Rohani binti Yusof","1946-03-03","2010-09-26"],["Asiah binti Ismail","1945-08-21","2015-12-20"],["Osman bin Ali","1970-09-03","2015-01-02"],["Mahmud bin Mat","1969-08-11","2015-08-19"],["Aminuddin bin Salleh","1953-11-10","2012-08-01"],["Harun bin Hassan","1924-05-14","2010-09-27"],["Abdul Rahman bin Omar","1913-04-17","2006-05-01"],["Aishah binti Yusof","1957-05-13","2008-02-01"],["Hajar binti Abdullah","1944-01-16","2002-07-23"],["Kalsom binti Karim","1917-11-07","1998-11-09"],["Maimunah binti Hassan","1939-01-14","2005-02-05"],["Zainal bin Yusof","1948-08-26","1996-08-06"],["Harun bin Deraman","1929-09-07","2002-12-25"],["Yusof bin Karim","1947-02-13","2016-07-07"],["Ahmad bin Omar","1941-05-01","2023-04-06"],["Hamzah bin Yusof","1943-04-15","1997-05-01"],["Saadiah binti Daud","1959-07-03","2022-02-03"],["Normah binti Mat","1913-06-12","1996-10-15"],["Zainab binti Bakar","1941-03-28","2022-07-06"],["Asiah binti Ahmad","1946-10-08","2005-12-07"],["Hassan bin Deraman","1914-07-16","2002-10-03"],["Razak bin Ismail","1948-01-17","1999-05-08"],["Rosli bin Hashim","1933-10-16","2004-05-17"],["Hassan bin Hassan","1941-08-18","2000-11-28"],["Latif bin Hassan","1946-04-24","2004-01-03"],["Rokiah binti Karim","1950-01-02","2010-03-10"],["Rahmah binti Sulaiman","1961-02-12","2014-03-15"],["Maimunah binti Sulaiman","1961-10-02","2014-01-16"],["Rahmah binti Ibrahim","1951-10-21","1997-02-16"],["Abdul Rahman bin Ibrahim","1953-02-03","2006-08-18"],["Ibrahim bin Ismail","1932-12-23","2024-03-26"],["Bakri bin Daud","1957-11-16","2007-02-28"],["Taib bin Karim","1975-08-19","2021-01-20"],["Harun bin Hashim","1926-01-20","2008-02-03"],["Maimunah binti Hashim","1930-10-15","2019-08-15"],["Zaiton binti Hassan","1919-09-01","2012-05-20"],["Aishah binti Bakar","1937-12-04","1996-08-25"],["Saadiah binti Bakar","1959-06-10","2004-03-22"],["Latif bin Salleh","1957-06-22","2012-08-16"],["Mustafa bin Mat","1936-11-09","2006-04-21"],["Razak bin Salleh","1966-07-08","2024-10-11"],["Mahmud bin Ahmad","1924-06-27","2000-01-23"],["Aminuddin bin Ali","1926-08-09","1999-04-27"],["Latifah binti Hashim","1938-08-22","2016-06-23"],["Saadiah binti Mansor","1957-01-09","2006-10-02"],["Hajar binti Omar","1947-05-21","2014-10-01"],["Kalsom binti Mansor","1956-05-08","2002-03-26"],["Muhammad bin Yusof","1959-11-18","2010-11-21"],["Abdul Karim bin Jusoh","1910-04-07","1998-08-09"],["Hassan bin Abdullah","1945-09-23","2020-01-06"],["Zainal bin Omar","1953-09-23","2020-09-17"],["Latif bin Ali","1913-12-08","2008-02-14"],["Kalsom binti Ahmad","1936-04-21","2010-01-13"],["Zaiton binti Sulaiman","1955-08-11","2021-11-07"],["Khadijah binti Yusof","1942-07-03","2002-05-18"],["Maimunah binti Omar","1972-06-17","2018-02-02"],["Mohd Noor bin Daud","1942-05-16","2013-01-07"],["Abdul Karim bin Hassan","1962-03-18","2009-06-22"],["Abdul Karim bin Ahmad","1957-09-24","2011-09-27"],["Harun bin Mansor","1948-10-23","2024-02-25"],["Zainal bin Mansor","1932-05-27","2012-12-18"],["Asiah binti Ali","1935-09-09","2012-05-22"],["Kalsom binti Salleh","1951-09-17","2005-05-19"],["Noraini binti Salleh","1930-02-17","2009-01-20"],["Kalsom binti Abdullah","1966-09-13","2013-09-26"],["Daud bin Yusof","1961-12-06","2011-02-18"],["Mohd Noor bin Karim","1951-05-08","2021-08-16"],["Yusof bin Daud","1934-09-11","2009-02-07"],["Razak bin Abdullah","1951-12-25","2004-01-02"],["Zainal bin Abdullah","1954-06-24","2017-06-08"],["Khadijah binti Bakar","1937-02-28","2019-09-20"],["Rokiah binti Salleh","1940-07-01","2018-07-21"],["Latifah binti Sulaiman","1960-09-07","2015-11-18"],["Asiah binti Salleh","1954-09-20","2012-10-28"],["Yusof bin Mat","1934-06-06","2019-06-20"],["Omar bin Salleh","1908-04-04","2002-03-08"],["Yusof bin Hassan","1935-02-14","2004-07-18"],["Mahmud bin Hashim","1928-01-04","2016-04-19"]];
+var graves=[],selId=null,editId=null,staff=false,draft=null;
+var $=function(i){return document.getElementById(i)};
+function load(){return ready?[]:makeSeed()}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function norm(s){return s.toLowerCase().replace(/\b(bin|binti|bte|bt|b)\b\.?/g," ").replace(/\babd\.?\b/g,"abdul").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim()}
+function fmt(d){if(!d)return tr("unk");var p=d.split("-");return p[2]+"/"+p[1]+"/"+p[0]}
+function sec(x,y){return(x<50?(y<50?"A":"B"):(y<50?"C":"D"))}
+function label(g){return tr("sec")+" "+sec(g.x,g.y)+(g.plot?", "+tr("plot")+" "+g.plot:"")}
+function gv(id){return graves.filter(function(g){return g.id===id})[0]}
+
+/* background trees and unrecorded graves, same every visit */
+function mk(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+var rnd=mk(7);
+var trees=[[6,6],[40,5],[93,30],[8,93],[36,60],[92,92],[62,48],[50,-2]];
+var clusters=[[3,6,7,3],[4,33,7,3],[3,62,7,3],[58,20,7,3],[58,50,7,3],[58,72,7,3]];
+var stones=[];clusters.forEach(function(c){for(var r=0;r<c[3];r++)for(var k=0;k<c[2];k++){if(rnd()<.15)continue;
+var x=c[0]+k*5.4+(rnd()-.5)*2.6,y=c[1]+r*8+(rnd()-.5)*3.2;
+if(x>42&&x<58&&!(x>56))continue;
+if(x>58&&x<75&&y<16)continue;
+if(Math.abs(y-55.8)<4&&x<46)continue;
+stones.push([x,y,Math.round((rnd()-.5)*16)])}});
+function makeSeed(){var r=mk(99),ix=stones.map(function(_,i){return i});
+for(var i=ix.length-1;i>0;i--){var j=Math.floor(r()*(i+1)),t=ix[i];ix[i]=ix[j];ix[j]=t}
+return NAMES.map(function(n,i){var p=stones[ix[i]],x=+p[0].toFixed(1),y=+p[1].toFixed(1);
+return{id:"s"+(i+1),name:n[0],born:n[1],died:n[2],plot:String(i+1),x:x,y:y,lat:+(3.4842-y/100*0.00043).toFixed(6),lng:+(103.399+x/100*0.00054).toFixed(6)}})}
+graves=load();
+
+function drawMap(){
+var tp=trees.map(function(t){return'<div class="tree" style="left:'+t[0]+'%;top:'+t[1]+'%"></div>'}).join(""),sp="";
+stones.forEach(function(s){if(graves.some(function(g){return Math.abs(g.x-s[0])<4&&Math.abs(g.y-s[1])<5}))return;
+sp+='<div class="st" style="left:'+s[0]+'%;top:'+s[1]+'%;transform:translate(-50%,-50%) rotate('+s[2]+'deg)"></div>'});
+var gb="";graves.forEach(function(g){gb+='<button type="button" class="g'+(g.id===selId?" sel":"")+'" data-id="'+g.id+'" style="left:'+g.x+'%;top:'+g.y+'%;transform:translate(-50%,-50%)" aria-label="'+esc(g.name)+', '+label(g)+'"></button>'});
+$("layer").innerHTML=tp+sp+gb;
+if(staff){var pg="";graves.forEach(function(g){if(g.id!==editId)pg+='<div class="g dim" style="left:'+g.x+'%;top:'+g.y+'%;transform:translate(-50%,-50%)"></div>'});
+if(draft)pg+='<div class="g draft" style="left:'+draft.x+'%;top:'+draft.y+'%;transform:translate(-50%,-50%)"></div>';
+$("pickLayer").innerHTML=tp+sp+pg}}
+
+function showDetail(g){
+var d=$("detail");d.hidden=false;
+var map=g.lat&&g.lng?'<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+g.lat+','+g.lng+'">'+tr("dir")+'</a>':'<span class="muted">'+tr("nogps")+'</span>';
+d.innerHTML='<h2>'+esc(g.name)+'</h2><dl><dt>'+tr("born")+'</dt><dd>'+fmt(g.born)+'</dd><dt>'+tr("died")+'</dt><dd>'+fmt(g.died)+'</dd><dt>'+tr("loc")+'</dt><dd>'+label(g)+'</dd>'+'</dl><div class="row" style="align-items:center">'+map+(staff?'<button class="btn alt" data-edit="'+g.id+'" type="button">'+tr("edit2")+'</button><button class="btn danger" data-del="'+g.id+'" type="button">'+tr("del")+'</button>':'')+'</div>'}
+
+function select(g){selId=g.id;drawMap();showDetail(g);$("map").scrollIntoView({behavior:"smooth",block:"nearest"})}
+
+function search(){
+var q=norm($("q").value),ul=$("res");ul.innerHTML="";
+if(!q)return;
+var toks=q.split(" "),m=graves.filter(function(g){var n=norm(g.name);return toks.every(function(t){return n.indexOf(t)>-1})});
+if(!m.length){ul.innerHTML='<li class="muted">'+tr("nomatch")+'</li>';return}
+m.forEach(function(g){var li=document.createElement("li");li.innerHTML='<button type="button" data-id="'+g.id+'"><strong>'+esc(g.name)+'</strong><br><small>'+fmt(g.born)+' '+tr("to")+' '+fmt(g.died)+' · '+label(g)+'</small></button>';ul.appendChild(li)})}
+
+function setDraft(p){draft=p;$("posTxt").textContent=p?tr("placed")+" "+sec(p.x,p.y):tr("notPlaced");gpsTxt();drawMap()}
+function resetForm(){editId=null;$("formTitle").textContent=tr("add");["fName","fBorn","fDied","fPlot","fLat","fLng"].forEach(function(i){$(i).value=""});$("cancel").hidden=true;$("fMsg").textContent="";gpsTxt();setDraft(null)}
+function gpsTxt(){$("gpsTxt").textContent=tr($("fLat").value?"gpsOn":"gpsOff")}
+function msg(t,bad){var m=$("fMsg");m.textContent=t;m.className="msg"+(bad?" err":"")}
+
+function save(){
+var name=$("fName").value.trim(),lat=$("fLat").value.trim(),lng=$("fLng").value.trim();
+if(!name)return msg(tr("needName"),true);
+if(!$("fDied").value)return msg(tr("needDeath"),true);
+if(!draft)return msg(tr("needPlace"),true);
+if(lat||lng){var a=parseFloat(lat),o=parseFloat(lng);if(isNaN(a)||isNaN(o)||Math.abs(a)>90||Math.abs(o)>180)return msg(tr("badGps"),true)}
+var plot=$("fPlot").value.trim();
+if(plot){var dup=graves.filter(function(g){return g.id!==editId&&g.plot&&String(g.plot).toLowerCase()===plot.toLowerCase()&&sec(g.x,g.y)===sec(draft.x,draft.y)})[0];
+if(dup)return msg(tr("dupLot")+" "+dup.name+".",true)}
+var rec={id:editId||"g"+Date.now(),name:name,born:$("fBorn").value,died:$("fDied").value,plot:$("fPlot").value.trim(),x:draft.x,y:draft.y,lat:lat?parseFloat(lat):null,lng:lng?parseFloat(lng):null};
+if(!ready)return msg(tr("needCfg"),true);
+var btn=$("save");btn.disabled=true;
+setDoc(doc(db,"graves",rec.id),rec).then(function(){resetForm();msg(tr("saved")+": "+rec.name);selId=rec.id;drawMap();showDetail(rec)}).catch(function(e){msg(tr("saveFail")+e.code,true)}).then(function(){btn.disabled=false})}
+
+$("q").addEventListener("input",search);
+$("res").addEventListener("click",function(e){var b=e.target.closest("button[data-id]");if(!b)return;select(graves.filter(function(g){return g.id===b.dataset.id})[0])});
+$("map").addEventListener("click",function(e){
+var gb=e.target.closest(".g[data-id]");if(gb){select(gv(gb.dataset.id));return}
+});
+$("pickMap").addEventListener("click",function(e){var r=$("pickMap").getBoundingClientRect();
+setDraft({x:+((e.clientX-r.left)/r.width*100).toFixed(1),y:+((e.clientY-r.top)/r.height*100).toFixed(1)});msg(tr("posSet"))});
+$("detail").addEventListener("click",function(e){
+var ed=e.target.closest("[data-edit]"),dl=e.target.closest("[data-del]");
+if(ed){var g=gv(ed.dataset.edit);editId=g.id;$("formTitle").textContent=tr("edit");
+$("fName").value=g.name;$("fBorn").value=g.born||"";$("fDied").value=g.died;$("fPlot").value=g.plot||"";setDraft({x:g.x,y:g.y});$("fLat").value=g.lat||"";$("fLng").value=g.lng||"";gpsTxt();$("cancel").hidden=false;$("staff").scrollIntoView({behavior:"smooth"})}
+if(dl){var b=dl;if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent=tr("sure");return}
+deleteDoc(doc(db,"graves",dl.dataset.del)).then(function(){selId=null;$("detail").hidden=true}).catch(function(){b.textContent=tr("denied")})}});
+$("staffBtn").addEventListener("click",function(){if(staff){$("staff").scrollIntoView({behavior:"smooth"});return}var p=$("pinBox");p.hidden=!p.hidden;if(!p.hidden)$("pin").focus()});
+$("pinOk").addEventListener("click",function(){
+if(!ready){$("pinErr").textContent=tr("needCfg");return}
+signInWithEmailAndPassword(auth,$("em").value.trim(),$("pin").value).then(function(){$("pin").value="";$("pinErr").textContent=""}).catch(function(){$("pinErr").textContent=tr("wrongPw")})});
+$("pin").addEventListener("keydown",function(e){if(e.key==="Enter")$("pinOk").click()});
+$("lock").addEventListener("click",function(){resetForm();if(ready)signOut(auth)});
+$("cancel").addEventListener("click",resetForm);
+$("save").addEventListener("click",save);
+$("gps").addEventListener("click",function(){
+if(!navigator.geolocation)return msg(tr("noGeo"),true);
+msg(tr("getting"));
+navigator.geolocation.getCurrentPosition(function(p){$("fLat").value=p.coords.latitude.toFixed(6);$("fLng").value=p.coords.longitude.toFixed(6);gpsTxt();msg(tr("gotLoc"))},
+function(){msg(tr("blocked"),true)},{enableHighAccuracy:true,timeout:15000})});
+
+drawMap();
+$("seed").addEventListener("click",function(){var b=$("seed");
+if(!ready||b.dataset.s!=="1"){if(!ready)return msg(tr("needCfg"),true);b.dataset.s="1";b.textContent=tr("seedAgain");return}
+b.dataset.s="";b.textContent=tr("seed");var wb=writeBatch(db);
+makeSeed().forEach(function(g){wb.set(doc(db,"graves",g.id),g)});
+wb.commit().then(function(){msg(tr("imported"))}).catch(function(e){msg(tr("impFail")+e.code,true)})});
+if(ready){
+onSnapshot(collection(db,"graves"),function(snap){graves=snap.docs.map(function(d){return d.data()});$("seed").hidden=graves.length>0;drawMap();search();
+if(selId){var g=gv(selId);if(g)showDetail(g);else $("detail").hidden=true}},
+function(e){$("banner").hidden=false;$("banner").textContent=tr("loadFail")+" ("+e.code+"). "+tr("chkRules")});
+onAuthStateChanged(auth,function(u){staff=!!u;$("staff").hidden=!staff;if(staff)$("pinBox").hidden=true;
+$("staffBtn").textContent=tr(staff?"staffOn":"staff");if(!staff)draft=null;drawMap();if(selId&&gv(selId))showDetail(gv(selId))})
+}else{$("banner").hidden=false;$("banner").dataset.i="preview";$("banner").textContent=tr("preview")}
+$("langBtn").addEventListener("click",function(){LANG=LANG==="ms"?"en":"ms";try{localStorage.setItem("lang",LANG)}catch(e){}applyLang()});
+applyLang();
+})();
+</script>
+</body>
+</html>
