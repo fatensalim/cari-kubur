@@ -61,14 +61,5 @@ Each grave is one document in the `graves` collection.
 The section (A to D) is worked out from the grave's position relative to the road.
 
 
-## Limitations and ideas for next steps
-
 - The map is an illustrated layout, not a real survey. Calibrating it to real GPS corners would let a phone's blue dot show where you are on the map.
-- Staff accounts are managed in the Firebase console. An admin page could manage them.
-- Bulk import from a CSV of existing cemetery records.
-- Per-staff audit history (who added or changed a record).
-- Photos of headstones, if families agree.
 
-## License
-
-Add a license of your choice (for example MIT) before publishing.
